@@ -245,7 +245,7 @@ export type HugescreenSettings = {
   heightMultiplier: number;
 };
 
-export type BoatyardBridge = {
+export type BoatyardBridge = Partial<import("./projectImport").GitHubImportBridge> & {
   addProject(values: UnknownRecord): Promise<RendererState>;
   applyLayout(payload: UnknownRecord): Promise<{ state: RendererState; undoToken: string }>;
   toggleHugescreen: () => Promise<boolean>;

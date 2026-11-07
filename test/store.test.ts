@@ -1,5 +1,7 @@
 "use strict";
 
+import { defaultImportDestinationRules } from "../src/renderer/projectImport";
+
 import type { WorkspaceWindowState } from "../src/main/storeTypes.js";
 
 const assert = require("node:assert/strict");
@@ -328,6 +330,7 @@ test("ProjectStore persists global settings", () => {
 
   assert.deepEqual(state.settings, {
     projectsBasePath: "/workspace/projects",
+    importDestinationRules: defaultImportDestinationRules(),
     blurWebAppOverlays: false,
     compactPaneTabs: true,
     passwordManagerEnabled: true,
@@ -1345,4 +1348,22 @@ test("workspace pan mode persists independently and resets to continuous", () =>
   assert.equal(states.find((window: WorkspaceWindowState) => window.id === "continuous-window")?.window.hugescreenPanMode, undefined);
   reloaded.updateWorkspaceWindowState("edge-window", { hugescreenPanMode: "continuous" });
   assert.equal(reloaded.getWorkspaceWindowStates().find((window: WorkspaceWindowState) => window.id === "edge-window")?.window.hugescreenPanMode, undefined);
+});
+
+test("ProjectStore persists ordered import rules and rejects invalid updates without replacing them", () => {
+  const { directory, filePath, store } = createTempStore();
+  try {
+    store.load();
+    const rules = [
+      { directory: "custom/private", criteria: ["initiated", "private"], enabled: true },
+      { directory: "custom/fallback", criteria: [], enabled: false }
+    ];
+    store.updateSettings({ importDestinationRules: rules });
+    const reloaded = new ProjectStore(filePath);
+    assert.deepEqual(reloaded.load().settings.importDestinationRules, rules);
+    assert.throws(() => store.updateSettings({ importDestinationRules: [{ directory: "../escape", criteria: [] }] }));
+    assert.deepEqual(store.getState().settings.importDestinationRules, rules);
+    store.updateSettings({ importDestinationRules: [] });
+    assert.deepEqual(new ProjectStore(filePath).load().settings.importDestinationRules, []);
+  } finally { fs.rmSync(directory, { recursive: true, force: true }); }
 });

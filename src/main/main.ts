@@ -1,3 +1,4 @@
+import { createGitHubImportAnalyzer, parseImportRepository, prepareImportDestination, startGitHubClone } from "./githubImport.js";
 import type { RemoteAudioMode } from "../shared/remoteAudio.js";
 import { canShareScreen, sharedProjectKey } from "./shareScreenPolicy.js";
 import { loadRemoteAccessSettings, RemoteAccessManager, type RemoteAccessMode } from "./remoteAccessManager.js";
@@ -1951,6 +1952,36 @@ function registerIpcHandlers() {
 
   ipcMain.handle("changelog:dismiss", (event: IpcMainInvokeEvent) => {
     return getConfigurationForEvent(event).store.dismissChangelog(app.getVersion());
+  });
+
+  const analyzeGitHubImport = createGitHubImportAnalyzer();
+  const importJobs = new Map<number, { requestId: string; cancel: () => void }>();
+  ipcMain.handle("projects:analyze-github-import", (event: IpcMainInvokeEvent, url: unknown) => {
+    return analyzeGitHubImport(url, getConfigurationForEvent(event).store.getState());
+  });
+  ipcMain.handle("projects:clone-github-import", async (event: IpcMainInvokeEvent, input: unknown) => {
+    const values = input as { repository?: unknown; destination?: unknown; requestId?: unknown } | null;
+    if (!values || typeof values.requestId !== "string" || !/^[a-zA-Z0-9-]{1,80}$/.test(values.requestId)) {
+      throw new Error("Invalid import request.");
+    }
+    if (importJobs.has(event.sender.id)) throw new Error("A clone is already running in this window.");
+    const repository = parseImportRepository(values.repository);
+    const destination = prepareImportDestination(values.destination, getConfigurationForEvent(event).store.getState());
+    const requestId = values.requestId;
+    const job = startGitHubClone(repository, destination, message => {
+      if (!event.sender.isDestroyed()) event.sender.send("projects:github-import-progress", { requestId, message });
+    });
+    importJobs.set(event.sender.id, { requestId, cancel: job.cancel });
+    event.sender.once("destroyed", job.cancel);
+    try { return await job.promise; }
+    finally {
+      importJobs.delete(event.sender.id);
+      event.sender.removeListener("destroyed", job.cancel);
+    }
+  });
+  ipcMain.handle("projects:cancel-github-import", (event: IpcMainInvokeEvent, requestId: unknown) => {
+    const job = importJobs.get(event.sender.id);
+    if (job && job.requestId === requestId) job.cancel();
   });
 
   ipcMain.handle("projects:inspect-source-path", (event: IpcMainInvokeEvent, sourcePath: string) => {

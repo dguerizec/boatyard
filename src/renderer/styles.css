@@ -5225,3 +5225,25 @@ textarea.form-control {
 .share-sidebar-rail .share-alert-messages { color: #469bfa; }
 .share-sidebar-content > .form-error { margin: 8px 12px; }
 .share-sidebar-unpin { margin-top: auto; }
+
+/* GitHub import and configurable destination routing. */
+.project-import-choices, .import-rule-controls, .import-rule-criteria {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.project-import-choices { grid-column: 1 / -1; }
+.project-import-choices [aria-pressed="true"] { outline: 2px solid var(--accent); }
+.project-import-content { min-width: 0; grid-column: 1 / -1; }
+.github-import { max-width: 850px; }
+.github-import-details { overflow-wrap: anywhere; }
+.import-destination-rules { display: grid; gap: 12px; min-width: 0; }
+.import-rule { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 12px; min-width: 0; padding: 12px; }
+.import-rule-controls > label:has(input[type="text"]) { flex: 1 1 200px; }
+.import-rule-controls > span[draggable] { cursor: grab; padding: 8px; }
+.import-rule-criteria { margin-top: 12px; }
+.import-rule-criteria label, .import-rule-controls label:has(input[type="checkbox"]) {
+  display: flex; align-items: center; gap: 6px; flex-direction: row;
+}
+.import-rule input[type="checkbox"] { width: auto; }

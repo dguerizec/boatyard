@@ -15,6 +15,7 @@ Documentation: [boatyard.dev/doc](https://boatyard.dev/doc/)
 - Save project-specific or global proportional pane layouts; matching open panes keep their current content while moving into the selected arrangement.
 - Manage a freeform widget grid with lock/unlock, drag-and-drop placement, resize handles, trash dropzone, and opt-in widget installation per project.
 - Use built-in project widgets for persistent tmux terminal tabs.
+- [Import projects from GitHub](docs/github-project-import.md) with repository analysis, configurable destination rules, and cancellable cloning.
 - Extend projects with built-in plugins for Git worktrees, GitHub, Pier, Twicc, and Telegram panes, widgets, settings, and services.
 - Configure global settings for projects base path, webapp overlay blur, password handling, plugins, and installed widgets.
 
@@ -29,7 +30,7 @@ Optional plugin dependencies:
 
 - [Twicc](https://github.com/twidi/twicc), for Twicc project/session panes, widgets, and project creation helpers.
 - [Pier](https://github.com/LeoPartt/pier), for Pier preview panes and URL widgets.
-- [GitHub CLI](https://cli.github.com/), authenticated with `gh auth login`, for read-only GitHub Actions, pull request widgets, and project status icons.
+- [GitHub CLI](https://cli.github.com/), authenticated with `gh auth login`, for GitHub Actions, pull request widgets, project status icons, and repository import.
 - Telegram API credentials, for Telegram project topic panes and widgets.
 
 ## Install

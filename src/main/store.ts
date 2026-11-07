@@ -1,3 +1,4 @@
+import { validateImportDestinationRules } from "../renderer/projectImport";
 import { normalizeHugescreenState, normalizeProjectHugescreenStates, migrateHugescreenZones, type HugescreenState } from "./hugescreenState";
 const fs = require("node:fs");
 const path = require("node:path");
@@ -1144,6 +1145,10 @@ class ProjectStore {
   }
 
   updateSettings(patch: unknown, workspaceWindowId: unknown = null): ProjectStoreState {
+    if (Object.hasOwn(toRecord(patch), "importDestinationRules")) {
+      const error = validateImportDestinationRules(toRecord(patch).importDestinationRules);
+      if (error) throw new Error(error);
+    }
     this.state.settings = normalizeSettings({
       ...this.state.settings,
       ...toRecord(patch)

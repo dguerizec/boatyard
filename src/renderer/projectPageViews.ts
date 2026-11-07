@@ -1,11 +1,14 @@
+import { createGitHubImportView } from "./githubImportView.js";
+import type { GitHubImportBridge } from "./projectImport.js";
 import type { UnknownRecord } from "./rendererRecords";
 import type { RendererProject, RendererState } from "./rendererTypes";
 import type { WorkspaceLayout } from "./rendererTypes";
 import { createSettingsShell } from "./settingsShell.js";
 import { createToolIcon } from "./toolIcons.js";
-import { clearPaneContainer } from "./paneCleanup.js";
+import { clearPaneContainer, cleanupPaneLayout } from "./paneCleanup.js";
 
 type ProjectPageViewsOptions = {
+  importBridge?: GitHubImportBridge;
   addProject: (values: UnknownRecord) => Promise<RendererState>;
   applyInitialLayout: (project: RendererProject, layout: WorkspaceLayout) => Promise<void>;
   chooseInitialLayout: (project: RendererProject) => Promise<WorkspaceLayout | null>;
@@ -34,6 +37,7 @@ type ProjectPageViewsOptions = {
 };
 
 export function createProjectPageViews({
+  importBridge,
   addProject,
   applyInitialLayout,
   chooseInitialLayout,
@@ -77,45 +81,77 @@ export function createProjectPageViews({
     prepareProjectFormPage("project-form-layout");
     workspaceTitle.textContent = "Add project";
 
-    dashboardGrid.append(createProjectFormView({
-      title: "Project details",
-      submitLabel: "Add project",
-      initialValues: {},
-      onCancel: () => restoreReturnView(),
-      onSubmit: async (values: UnknownRecord) => {
-        const initialLayout = await chooseInitialLayout({
-          ...values,
-          id: "__pending_project__",
-          urls: []
-        } as RendererProject);
-        if (!initialLayout) {
-          return;
-        }
-        let nextState = await addProject({
-          name: values.name,
-          slug: values.slug,
-          group: values.group,
-          sourcePath: values.sourcePath,
-          gitUrl: values.gitUrl,
-          repoUrl: values.repoUrl,
-          devBranch: values.devBranch,
-          isOpen: false
+    const content = document.createElement("div");
+    content.className = "project-import-content";
+    if (importBridge) {
+      const choices = document.createElement("div");
+      choices.className = "project-import-choices";
+      for (const label of ["Local folder", "From GitHub"]) {
+        const button = document.createElement("button");
+        button.type = "button"; button.className = "secondary-button"; button.textContent = label;
+        button.setAttribute("aria-pressed", String(label === "Local folder"));
+        button.addEventListener("click", () => {
+          if (button.getAttribute("aria-pressed") === "true") return;
+          cleanupPaneLayout(content); content.replaceChildren();
+          for (const choice of choices.querySelectorAll("button")) choice.setAttribute("aria-pressed", String(choice === button));
+          if (label === "Local folder") showProjectForm({});
+          else content.append(createGitHubImportView(importBridge, (analysis, sourcePath) => {
+            cleanupPaneLayout(content); content.replaceChildren();
+            showProjectForm({ name: analysis.name, sourcePath, gitUrl: `https://github.com/${analysis.repository}.git`,
+              repoUrl: `https://github.com/${analysis.repository}`, devBranch: analysis.defaultBranch });
+            const notice = document.createElement("p");
+            notice.className = "muted";
+            notice.textContent = "Repository cloned. Review the project details below. The clone is kept if you cancel or project creation fails.";
+            content.prepend(notice);
+          }));
         });
-        const project = nextState.projects[nextState.projects.length - 1];
-        if (!project?.id) {
-          throw new Error("Created project is missing an id.");
-        }
-        setState(nextState);
-        nextState = await persistProjectPluginConfig(
-          project.id,
-          values.pluginConfig as UnknownRecord | undefined
-        );
-        setState(nextState);
-        const createdProject = nextState.projects.find((candidate) => candidate.id === project.id) || project;
-        await selectProject(project.id);
-        await applyInitialLayout(createdProject, initialLayout);
+        choices.append(button);
       }
-    }));
+      dashboardGrid.append(choices);
+    }
+    dashboardGrid.append(content);
+    function showProjectForm(initialValues: UnknownRecord) {
+      content.append(createProjectFormView({
+        title: "Project details",
+        submitLabel: "Add project",
+        initialValues,
+        onCancel: () => restoreReturnView(),
+        onSubmit: async (values: UnknownRecord) => {
+          const initialLayout = await chooseInitialLayout({
+            ...values,
+            id: "__pending_project__",
+            urls: []
+          } as RendererProject);
+          if (!initialLayout) {
+            return;
+          }
+          let nextState = await addProject({
+            name: values.name,
+            slug: values.slug,
+            group: values.group,
+            sourcePath: values.sourcePath,
+            gitUrl: values.gitUrl,
+            repoUrl: values.repoUrl,
+            devBranch: values.devBranch,
+            isOpen: false
+          });
+          const project = nextState.projects[nextState.projects.length - 1];
+          if (!project?.id) {
+            throw new Error("Created project is missing an id.");
+          }
+          setState(nextState);
+          nextState = await persistProjectPluginConfig(
+            project.id,
+            values.pluginConfig as UnknownRecord | undefined
+          );
+          setState(nextState);
+          const createdProject = nextState.projects.find((candidate) => candidate.id === project.id) || project;
+          await selectProject(project.id);
+          await applyInitialLayout(createdProject, initialLayout);
+        }
+      }));
+    }
+    showProjectForm({});
   }
 
   function renderEditProjectPage(project: RendererProject) {

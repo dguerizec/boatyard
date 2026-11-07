@@ -67,6 +67,7 @@ export type WebAppOpenRule = {
 
 export type SettingsState = {
   projectsBasePath: string;
+  importDestinationRules: import("../renderer/projectImport").ImportDestinationRule[];
   blurWebAppOverlays: boolean;
   compactPaneTabs: boolean;
   passwordManagerEnabled: boolean;

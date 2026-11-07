@@ -1,5 +1,7 @@
 "use strict";
 
+import { defaultImportDestinationRules } from "../src/renderer/projectImport";
+
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const {
@@ -199,6 +201,7 @@ test("normalizeWindowState keeps maximized state", () => {
 test("normalizeSettings keeps global settings defaults", () => {
   assert.deepEqual(normalizeSettings(), {
     projectsBasePath: "",
+    importDestinationRules: defaultImportDestinationRules(),
     blurWebAppOverlays: false,
     compactPaneTabs: false,
     passwordManagerEnabled: false,
@@ -249,6 +252,7 @@ test("normalizeSettings keeps global settings defaults", () => {
     ]
   }), {
     projectsBasePath: "/workspace/projects",
+    importDestinationRules: defaultImportDestinationRules(),
     blurWebAppOverlays: true,
     compactPaneTabs: true,
     passwordManagerEnabled: true,

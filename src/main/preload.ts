@@ -38,6 +38,14 @@ contextBridge.exposeInMainWorld("boatyard", {
   getPendingChangelog: () => ipcRenderer.invoke("changelog:pending"),
   getChangelogHistory: () => ipcRenderer.invoke("changelog:history"),
   dismissChangelog: () => ipcRenderer.invoke("changelog:dismiss"),
+  analyzeGitHubImport: (url: string) => ipcRenderer.invoke("projects:analyze-github-import", url),
+  cloneGitHubImport: (input: unknown) => ipcRenderer.invoke("projects:clone-github-import", input),
+  cancelGitHubImport: (requestId: string) => ipcRenderer.invoke("projects:cancel-github-import", requestId),
+  onGitHubImportProgress: (callback: (progress: import("../renderer/projectImport").CloneProgress) => void): Unsubscribe => {
+    const listener = (_event: IpcRendererEvent, progress: import("../renderer/projectImport").CloneProgress) => callback(progress);
+    ipcRenderer.on("projects:github-import-progress", listener);
+    return () => ipcRenderer.removeListener("projects:github-import-progress", listener);
+  },
   inspectSourcePath: (sourcePath: string) => ipcRenderer.invoke("projects:inspect-source-path", sourcePath),
   listPlugins: () => ipcRenderer.invoke("plugins:list"),
   invokePlugin: (pluginId: string, actionName: string, payload: unknown) => ipcRenderer.invoke("plugins:invoke", pluginId, actionName, payload),

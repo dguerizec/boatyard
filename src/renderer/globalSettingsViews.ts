@@ -1,3 +1,5 @@
+import { createImportDestinationRulesEditor } from "./importDestinationRulesEditor.js";
+import { validateImportDestinationRules } from "./projectImport.js";
 import { createRemoteAccessSettingsForms } from "./remoteSettings.js";
 import { createGlobalWebAppOpenRulesSettings } from "./globalWebAppOpenRulesSettings.js";
 import {
@@ -170,7 +172,8 @@ export function createGlobalSettingsViews({
       error.setAttribute("role", "alert");
       error.hidden = true;
 
-      form.append(heading, projectsBasePathLabel, error);
+      const destinations = createImportDestinationRulesEditor(settings.importDestinationRules);
+      form.append(heading, projectsBasePathLabel, destinations.element, error);
       applyFormControls(form);
 
       bindSettingsForm({
@@ -178,8 +181,10 @@ export function createGlobalSettingsViews({
         form,
         error,
         getValues: () => ({
-          projectsBasePath: projectsBasePathInput.value
+          projectsBasePath: projectsBasePathInput.value,
+          importDestinationRules: destinations.getRules()
         }),
+        validate: values => validateImportDestinationRules(values.importDestinationRules),
         onSubmit
       });
 

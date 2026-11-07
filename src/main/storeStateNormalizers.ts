@@ -1,3 +1,4 @@
+import { normalizeImportDestinationRules, defaultImportDestinationRules } from "../renderer/projectImport";
 import { normalizeHugescreenState } from "./hugescreenState";
 import { normalizeShareSidebarState } from "../renderer/shareSidebarState";
 import { normalizeHugescreenZones } from "../renderer/hugescreenZones.js";
@@ -35,6 +36,7 @@ export function createDefaultState(): ProjectStoreState {
     projectHugescreen: {},
     settings: {
       projectsBasePath: "",
+      importDestinationRules: defaultImportDestinationRules(),
       blurWebAppOverlays: false,
       compactPaneTabs: false,
       passwordManagerEnabled: false,
@@ -144,6 +146,7 @@ export function normalizeSettings(settings: unknown = {}): SettingsState {
 
   return {
     projectsBasePath: normalizeText(source.projectsBasePath),
+    importDestinationRules: normalizeImportDestinationRules(source.importDestinationRules),
     blurWebAppOverlays: source.blurWebAppOverlays === true,
     compactPaneTabs: source.compactPaneTabs === true,
     passwordManagerEnabled: source.passwordManagerEnabled === true && source.passwordManagerDisclaimerAccepted === true,

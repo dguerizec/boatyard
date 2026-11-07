@@ -1200,6 +1200,7 @@ function createProjectWidgetPanesForm(options: UnknownRecord) {
 }
 
 const projectPageViews = createProjectPageViews({
+  importBridge: boatyardWindow.boatyard.analyzeGitHubImport ? boatyardWindow.boatyard as import("./projectImport").GitHubImportBridge : undefined,
   addProject: (values: UnknownRecord) => boatyardWindow.boatyard.addProject(values),
   applyInitialLayout: applyWorkspaceLayout,
   chooseInitialLayout: chooseInitialWorkspaceLayout,
