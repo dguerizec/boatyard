@@ -107,6 +107,8 @@ To run a deliberately separate Chromium profile at the same time, set a differen
 
 Saved credentials are global across Boatyard profiles: Boatyard keeps their `safeStorage`-encrypted values in `secrets.json` at the configuration root, with strict file permissions. Existing root-level profile directories are migrated into `profiles/`; an implicit legacy state is migrated into `profiles/default`; and `BOATYARD_STATE_PATH` remains an explicit legacy migration input for the selected profile. In either case, Boatyard backs up the legacy JSON file before importing it into split configuration files.
 
+On Linux systems with the NVIDIA driver loaded, video uses software decoding to protect WebGL from GPU process failures. WebGL and compositing remain accelerated. See [graphics diagnostics](docs/graphics-diagnostics.md) for decoder overrides and an isolated reproduction test.
+
 ## Packaging
 
 Boatyard uses `electron-builder` for local packaging.

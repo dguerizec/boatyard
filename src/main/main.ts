@@ -18,6 +18,7 @@ import { Hugescreen } from "./hugescreen.js";
 import { selectEditorFiles } from "./filePicker.js";
 import { createMcpProject } from "./mcpProjectCreation.js";
 import { applyWebAppViewport } from "./webAppViewport.js";
+import { configureVideoDecode } from "./videoDecodePolicy.js";
 import type {
   BrowserWindow as ElectronBrowserWindow,
   ContextMenuParams,
@@ -95,6 +96,8 @@ const WEBAPP_FREEZE_CAPTURE_TIMEOUT_MS = 350;
 const DEFAULT_WEBAPP_BACKGROUND_COLOR = "#101521";
 const WORKSPACE_MIN_WIDTH = 640;
 const WORKSPACE_MIN_HEIGHT = 480;
+
+configureVideoDecode({ commandLine: app.commandLine });
 
 if (process.platform === "linux") {
   // FileChooser portal versions below 4 ignore dialog.defaultPath.

@@ -15,6 +15,7 @@
     "build:app": "npm run build:scripts && node build-scripts/scripts/build-app.js",
     "build:test": "node -e \"require('node:fs').rmSync('build-test', { recursive: true, force: true })\" && tsc -p tsconfig.test.json",
     "capture:doc": "npm run build:app && node build-scripts/scripts/capture-doc-screenshot.js",
+    "diagnose:webgl": "npm run build:app && electron build-scripts/scripts/diagnose-webgl.js",
     "lint": "npm run build:scripts && node build-scripts/scripts/check-js.js",
     "typecheck": "tsc --noEmit",
     "test": "npm run build:app && npm run build:test && node --test --test-concurrency=1 build-test/test/*.js",
