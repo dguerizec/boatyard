@@ -2294,6 +2294,15 @@ function registerIpcHandlers() {
     ) || false;
   });
 
+  ipcMain.handle("twicc:insert-session-link", (event: IpcMainInvokeEvent, link: unknown) => {
+    if (!link || typeof link !== "object") return false;
+    const value = link as Record<string, unknown>;
+    if ([value.id, value.title, value.url].some(field => typeof field !== "string" || field.length > 16384)) return false;
+    return getWorkspaceWindowForWebContents(event.sender)?.runtime.insertTwiccSessionLink(
+      value as { id: string; title: string; url: string }
+    ) ?? false;
+  });
+
   ipcMain.handle("webapp:text-content", (
     event: IpcMainInvokeEvent,
     key: unknown,

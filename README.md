@@ -183,6 +183,12 @@ Implemented built-in plugins:
 - `boatyard.twicc`: Twicc conversation pane with a configurable, resizable Session Flow sidebar and compact browser controls; standalone Session Flow pane and widget; global/project settings; project creation action; and service.
 - `boatyard.telegram`: Telegram project topic pane, widget, global/project settings, and service.
 
+Drag a Session Flow card onto an open TwiCC chat to insert a named session link
+in its draft. The card stays in its lane. The card menu also offers **Insert link
+in message**, targeting the last focused TwiCC chat in the same window when that
+chat is still visible. Open and focus a chat first if no destination is available.
+Both actions preserve the existing draft and never send the message.
+
 In Session Flow, the search field filters sessions by title or branch, ignoring
 case. Escape in the field clears the filter; bulk selection and archive actions
 apply only to matching sessions. Ctrl/Cmd-click toggles individual selections and Shift-click

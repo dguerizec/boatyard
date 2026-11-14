@@ -1,0 +1,45 @@
+import { createTwiccSessionLinkScript } from '../../src/main/twiccSessionLink.js';
+function check(value, message) { if (!value) throw new Error(message); }
+// Use a same-origin route without loading the application or any live sessions.
+history.replaceState(null, '', new URL('./project/p/session/target', location.href));
+document.body.innerHTML = '<section data-session-link-drop="target"><div class="message-input"><wa-textarea></wa-textarea></div></section>';
+const chat = document.querySelector('section');
+const field = document.querySelector('wa-textarea');
+field.attachShadow({ mode: 'open' }).innerHTML = '<textarea></textarea>';
+const input = field.shadowRoot.querySelector('textarea');
+let drops = 0;
+chat.addEventListener('drop', event => {
+  drops++;
+  const text = event.dataTransfer.getData('text/plain');
+  input.setRangeText(text, input.selectionStart, input.selectionEnd, 'end');
+});
+const link = { id: 'source', title: 'A [session]', url: new URL('/project/other/session/source', location.href).href };
+input.value = 'before after';
+input.setSelectionRange(6, 6);
+check(await window.eval(createTwiccSessionLinkScript(link)), 'menu insertion succeeds');
+check(input.value === 'before [A \\[session\\]](/project/other/session/source) after', 'draft and caret insertion preserved');
+check(drops === 1, 'one forwarded drop');
+window.eval(createTwiccSessionLinkScript());
+const dt = new DataTransfer();
+dt.setData('application/x-boatyard-session-link', JSON.stringify(link));
+chat.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+check(document.body.textContent.includes('Drop to insert session link'), 'drop hint shown');
+chat.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+await Promise.resolve();
+check(drops === 2, 'native payload inserted once despite repeated installation');
+check(!document.body.textContent.includes('Drop to insert session link'), 'hint cleared');
+check(!await window.eval(createTwiccSessionLinkScript({ ...link, url: 'https://elsewhere.example/project/p/session/source' })), 'different instance rejected');
+const composer = chat.querySelector('.message-input');
+composer.classList.add('collapsed');
+const bar = document.createElement('button');
+bar.className = 'message-input-collapsed-bar';
+bar.onclick = () => queueMicrotask(() => composer.classList.remove('collapsed'));
+composer.append(bar);
+check(await window.eval(createTwiccSessionLinkScript(link)), 'collapsed composer expands before insertion');
+check(!composer.classList.contains('collapsed') && drops === 3, 'collapsed draft receives one link');
+input.disabled = true;
+check(!await window.eval(createTwiccSessionLinkScript(link)), 'disabled composer rejected');
+chat.remove();
+check(!await window.eval(createTwiccSessionLinkScript(link)), 'missing chat rejected');
+check(drops === 3, 'no fallback insertion');
+window.browserTestResult = 'passed';

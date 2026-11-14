@@ -73,12 +73,24 @@ const cleanup = pane.render(host, {
   globalPluginConfig: { twiccBaseUrl: 'https://twicc.example.test' }
 });
 await settle();
+const insertedLinks = [];
+window.boatyard.insertTwiccSessionLink = async link => { insertedLinks.push(link); return true; };
 const surface = host.querySelector('.twicc-session-flow-widget');
 const card = id => host.querySelector(`[data-session-id="${id}"]`);
 const lane = id => host.querySelector(`[data-lane="${id}"]`);
 const laneOf = id => card(id)?.closest('[data-lane]')?.dataset.lane;
 const refresh = () => timers.at(-1)();
 const openMenu = id => card(id).querySelector('.twicc-session-flow-move').click();
+openMenu('a');
+const insertLinkButton = [...document.querySelectorAll('.twicc-session-flow-menu button')]
+  .find(button => button.textContent === 'Insert link in message');
+check(insertLinkButton, 'single-session menu offers link insertion');
+insertLinkButton.click();
+await settle();
+check(insertedLinks.length === 1 && insertedLinks[0].id === 'a'
+  && insertedLinks[0].url === 'https://twicc.example.test/project/example/session/a',
+  'menu sends source metadata to the last-chat bridge');
+check(writes.length === 0, 'link insertion does not move the source session');
 function chooseLane(id, target) {
   openMenu(id);
   const buttons = document.querySelectorAll('.twicc-session-flow-menu button');

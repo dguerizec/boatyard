@@ -2950,6 +2950,23 @@
         });
         menu.append(button);
       }
+      if (targets.length === 1) {
+        const insert = document.createElement("button");
+        insert.type = "button";
+        insert.setAttribute("role", "menuitem");
+        insert.textContent = "Insert link in message";
+        insert.addEventListener("click", async () => {
+          closeMoveMenu();
+          try {
+            const inserted = await globalScope.boatyard?.insertTwiccSessionLink?.({
+              id: session.id, title: session.title, url: getSessionUrl(session.id)
+            });
+            message.textContent = inserted ? "" : "Open and focus a TwiCC chat before inserting a session link.";
+          } catch { message.textContent = "Could not insert the session link. Try again."; }
+        });
+        menu.append(insert);
+      }
+
       menu.addEventListener("keydown", (keyEvent) => {
         const buttons = [...menu.querySelectorAll<HTMLButtonElement>("button")];
         const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
@@ -3702,7 +3719,10 @@
         beginDrag(session.id, card, event, dragPointerOffset);
         card.classList.add("dragging");
         if (event.dataTransfer) {
-          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.effectAllowed = "copyMove";
+          event.dataTransfer.setData("application/x-boatyard-session-link", JSON.stringify({
+            id: session.id, title: session.title, url: getSessionUrl(session.id)
+          }));
           event.dataTransfer.setData("application/x-twicc-session", session.id);
         }
       });

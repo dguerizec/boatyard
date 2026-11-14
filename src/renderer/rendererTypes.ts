@@ -254,6 +254,7 @@ export type BoatyardBridge = Partial<import("./projectImport").GitHubImportBridg
   getHugescreen: () => Promise<boolean>;
   onHugescreenChanged: (callback: (active: boolean) => void) => () => void;
   createWorkspaceWindow?: () => Promise<boolean>;
+  insertTwiccSessionLink(link: { id: string; title: string; url: string }): Promise<unknown>;
   dispatchWebAppEvent(...payload: unknown[]): Promise<unknown>;
   dismissChangelog?: () => Promise<unknown>;
   freezeWebApps(options?: unknown): Promise<unknown>;

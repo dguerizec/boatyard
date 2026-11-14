@@ -52,6 +52,8 @@ class MockWebContents extends EventEmitter {
     return this.destroyed;
   }
 
+  focus() { this.focused = true; }
+
   isFocused() {
     return this.focused;
   }
@@ -853,4 +855,23 @@ test("mobile viewport requests can be cancelled before the first document is rea
   views[0].contents.emit("dom-ready");
   assert.equal(views[0].contents.emulations.length, 0);
   assert.equal(views[0].contents.disableEmulationCount, 0);
+});
+
+test("session link insertion follows the last focused visible TwiCC chat", async () => {
+  const { runtime, views } = createRuntime();
+  const link = { id: "source", title: "Source", url: "https://twicc.example.test/project/p/session/source" };
+  const show = (key: string) => runtime.showWebApp({ key, url: "https://twicc.example.test/project/p/session/target",
+    bounds: { x: 0, y: 0, width: 800, height: 600 } });
+  show("p:twicc-plugin");
+  show("q:twicc-plugin");
+  runtime.setVisibleWebApps(["p:twicc-plugin", "q:twicc-plugin"]);
+  assert.equal(await runtime.insertTwiccSessionLink(link), false);
+  views[0].contents.emit("focus");
+  views[1].contents.emit("focus");
+  const firstScripts = views[0].contents.executedScripts.length;
+  assert.equal(await runtime.insertTwiccSessionLink(link), true);
+  assert.equal(views[0].contents.executedScripts.length, firstScripts);
+  assert.equal(views[1].contents.focused, true);
+  runtime.setVisibleWebApps(["p:twicc-plugin"]);
+  assert.equal(await runtime.insertTwiccSessionLink(link), false, "never falls back to another chat");
 });

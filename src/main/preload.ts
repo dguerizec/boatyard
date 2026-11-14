@@ -178,6 +178,7 @@ contextBridge.exposeInMainWorld("boatyard", {
     ipcRenderer.on("terminal:exit", listener);
     return () => ipcRenderer.removeListener("terminal:exit", listener);
   },
+  insertTwiccSessionLink: (link: unknown) => ipcRenderer.invoke("twicc:insert-session-link", link),
   showWebApp: (webApp: unknown) => ipcRenderer.invoke("webapp:show", webApp),
   openWebAppModal: (options: unknown) => ipcRenderer.invoke("webapp:open-modal", options),
   setWebAppBounds: (bounds: unknown) => ipcRenderer.invoke("webapp:set-bounds", bounds),

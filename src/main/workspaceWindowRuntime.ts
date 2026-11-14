@@ -1,3 +1,4 @@
+import { createTwiccSessionLinkScript, type TwiccSessionLink } from "./twiccSessionLink.js";
 import { applyWebAppViewport } from "./webAppViewport.js";
 import { createWebFormFillScript, webFormFieldsSchema, type WebFormFillResult } from "./webFormFill.js";
 import type {
@@ -103,6 +104,7 @@ export class WorkspaceWindowRuntime {
   private theme: AppTheme;
   private readonly webAppViews = new Map<string, WorkspaceWebAppItem>();
   private readonly webAppPopupReservations = new Map<string, ReturnType<typeof setTimeout>>();
+  private lastTwiccWebAppKey: string | null = null;
   private activeWebAppKey: string | null = null;
   private visibleWebAppKeys = new Set<string>();
   private readonly webAppFreezes = new Map<number, WebAppFreeze>();
@@ -492,7 +494,14 @@ export class WorkspaceWindowRuntime {
         this.persistWebAppUrl(key, url);
       }
     });
+    webContents.on("focus", () => {
+      if ((key === "twicc-plugin" || key.endsWith(":twicc-plugin"))
+        && /\/session\/[^/]+\/?$/.test(webContents.getURL())) this.lastTwiccWebAppKey = key;
+    });
     webContents.on("did-finish-load", () => {
+      if (key === "twicc-plugin" || key.endsWith(":twicc-plugin")) {
+        void webContents.executeJavaScript(createTwiccSessionLinkScript()).catch(() => {});
+      }
       this.sendWebAppLoaded(key, webContents.getURL());
     });
     webContents.on("did-start-loading", () => {
@@ -940,6 +949,19 @@ export class WorkspaceWindowRuntime {
       throw Object.assign(new Error(`Form validation failed for ${result.results[0]?.selector || "the page"}. No fields were filled.`), { code: result.code });
     }
     return { ...result, credentialPolicyApplied: input.rejectCredentialFields === true, url: input.expectedUrl };
+  }
+
+  async insertTwiccSessionLink(link: TwiccSessionLink): Promise<boolean> {
+    const key = this.lastTwiccWebAppKey;
+    if (!key) return false;
+    const item = this.webAppViews.get(key);
+    if (!item || item.webContents.isDestroyed() || !item.attached || !this.visibleWebAppKeys.has(key)
+      || this.isWebAppKeyFrozen(key) || this.webAppModalWindow) return false;
+    try {
+      const inserted = await item.webContents.executeJavaScript(createTwiccSessionLinkScript(link), true) === true;
+      if (inserted) item.webContents.focus();
+      return inserted;
+    } catch { return false; }
   }
 
   async getWebAppTextContent(key: unknown, selector: unknown) {
