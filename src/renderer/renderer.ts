@@ -300,6 +300,7 @@ webAppRuntime = createRendererWebAppRuntime({
   paneLayoutState,
   persistPaneLayout,
   renderWorkspacePaneArea,
+  selectGlobal,
   selectProject
 });
 

@@ -223,6 +223,8 @@
     restoreSessionId: string;
     restoreUrl: string;
     routedSessionId: string;
+    routedUrl?: string;
+    restored?: boolean;
   };
 
   type TwiccUsageProvider = {
@@ -306,6 +308,8 @@
   const DEFAULT_TWICC_URL = "http://localhost:3500";
   const SYSTEM_RESOURCES_PANE_ID = "boatyard.systemResources.pane";
   const SYSTEM_RESOURCES_SERVICE_ID = "boatyard.systemResources";
+  const TWICC_TIMELINE_WEB_APP_ID = "twicc-timeline";
+  const GLOBAL_WORKSPACE_ID = "__global__";
   const TWICC_RESOURCE_PANE_ID = "boatyard.twicc.systemResources.pane";
   const TWICC_RESOURCE_PROVIDER_ID = "boatyard.twicc.systemResources";
   const TWICC_PROJECT_STATUS_REFRESH_MS = 5000;
@@ -552,6 +556,18 @@
     }
   }
 
+  function resolveTimelineUrl(config: TwiccConfig = latestGlobalConfig): string {
+    return `${normalizeBaseUrl(config.twiccBaseUrl)}/projects`;
+  }
+
+  function isGlobalTimelineUrl(value: unknown): boolean {
+    try {
+      const url = new URL(String(value || ""));
+      const timeline = new URL(resolveTimelineUrl());
+      return url.origin === timeline.origin && url.pathname.replace(/\/+$/, "") === timeline.pathname;
+    } catch { return false; }
+  }
+
   async function routeTwiccSessionNavigation(event: Event): Promise<void> {
     const detail = (event as CustomEvent<{
       key?: unknown;
@@ -563,14 +579,16 @@
     const sourceProjectId = String(detail.sourceProjectId || "").trim();
     const previousUrl = String(detail.previousUrl || "").trim();
     const sessionId = getSessionIdFromUrl(detail.url);
+    const fromTimeline = key === TWICC_TIMELINE_WEB_APP_ID || key.endsWith(`:${TWICC_TIMELINE_WEB_APP_ID}`);
+    const toTimeline = isGlobalTimelineUrl(detail.url);
     if (
-      (key !== "twicc-plugin" && !key.endsWith(":twicc-plugin"))
-      || !sessionId
+      (key !== "twicc-plugin" && !key.endsWith(":twicc-plugin") && !fromTimeline)
       || typeof globalScope.BoatyardPaneNavigation?.activateProjectWebApp !== "function"
     ) {
       return;
     }
     const requestId = ++sessionNavigationRequestId;
+    if (!sessionId && !toTimeline) return;
     let suppressedNavigation = suppressedSessionNavigationByKey.get(key);
     if (suppressedNavigation && suppressedNavigation.expiresAt <= Date.now()) {
       suppressedSessionNavigationByKey.delete(key);
@@ -583,12 +601,35 @@
         || (suppressedNavigation.restoreSessionId
           && suppressedNavigation.restoreSessionId === sessionId)
       ) {
+        suppressedNavigation.restored = true;
         return;
       }
-      if (suppressedNavigation.routedSessionId === sessionId) {
+      const returningFromSource = suppressedNavigation.restored && (
+        suppressedNavigation.restoreUrl === normalizeSessionNavigationUrl(previousUrl)
+        || (suppressedNavigation.restoreSessionId
+          && suppressedNavigation.restoreSessionId === getSessionIdFromUrl(previousUrl))
+      );
+      if (!returningFromSource && ((sessionId && suppressedNavigation.routedSessionId === sessionId)
+        || suppressedNavigation.routedUrl === normalizeSessionNavigationUrl(detail.url))) {
         return;
       }
       suppressedSessionNavigationByKey.delete(key);
+    }
+    if (toTimeline) {
+      if (fromTimeline) return;
+      suppressedSessionNavigationByKey.set(key, {
+        expiresAt: Date.now() + TWICC_SESSION_NAVIGATION_SUPPRESSION_MS,
+        restoreSessionId: getSessionIdFromUrl(previousUrl),
+        restoreUrl: normalizeSessionNavigationUrl(previousUrl),
+        routedSessionId: "",
+        routedUrl: normalizeSessionNavigationUrl(detail.url)
+      });
+      const activated = globalScope.BoatyardPaneNavigation.activateProjectWebApp(
+        GLOBAL_WORKSPACE_ID, TWICC_TIMELINE_WEB_APP_ID, "",
+        { restoreSourceWebAppUrl: previousUrl, sourceWebAppKey: key, restoreSourceInPage: true }
+      );
+      if (!activated) suppressedSessionNavigationByKey.delete(key);
+      return;
     }
     try {
       const target = normalizeSessionNavigationTarget(await invokePlugin("resolveSessionNavigationTarget", {
@@ -600,7 +641,7 @@
         return;
       }
       const resolvedSourceProjectId = target.sourceBoatyardProjectId || sourceProjectId;
-      if (resolvedSourceProjectId && target.boatyardProjectId === resolvedSourceProjectId) {
+      if (!fromTimeline && resolvedSourceProjectId && target.boatyardProjectId === resolvedSourceProjectId) {
         return;
       }
       suppressedSessionNavigationByKey.set(key, {
@@ -613,7 +654,7 @@
         target.boatyardProjectId,
         "twicc-plugin",
         target.url,
-        { restoreSourceWebAppUrl: previousUrl, sourceWebAppKey: key }
+        { restoreSourceWebAppUrl: previousUrl, sourceWebAppKey: key, ...(fromTimeline ? { restoreSourceInPage: true } : {}) }
       );
       if (!activated) {
         suppressedSessionNavigationByKey.delete(key);
@@ -4756,6 +4797,21 @@
           scope: "global",
           showInMenu: false,
           render: renderTwiccResourcePane
+        });
+
+        ctx.panes.register({
+          id: "boatyard.twicc.timelinePane",
+          webAppId: TWICC_TIMELINE_WEB_APP_ID,
+          key: TWICC_TIMELINE_WEB_APP_ID,
+          title: "TwiCC Timeline",
+          iconUrl: twiccIconUrl,
+          kind: "wcv",
+          scope: "global",
+          resolveNavigation: resolveTwiccPaneNavigation,
+          resolveUrl({ globalPluginConfig }: PluginPaneResolveContext) {
+            latestGlobalConfig = globalPluginConfig || {};
+            return resolveTimelineUrl(latestGlobalConfig);
+          }
         });
 
         ctx.panes.register({

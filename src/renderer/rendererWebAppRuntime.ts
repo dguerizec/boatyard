@@ -38,10 +38,12 @@ type RendererWebAppRuntimeOptions = {
   persistPaneLayout: (project: RendererProject) => void;
   renderWorkspacePaneArea: (project: RendererProject) => void;
   selectProject?: (projectId: string) => void;
+  selectGlobal?: () => void;
 };
 
 type ActivateProjectWebAppOptions = {
   restoreSourceWebAppUrl?: string;
+  restoreSourceInPage?: boolean;
   sourceWebAppKey?: string;
 };
 
@@ -94,6 +96,7 @@ export function createRendererWebAppRuntime({
   paneLayoutState,
   persistPaneLayout,
   renderWorkspacePaneArea,
+  selectGlobal,
   selectProject
 }: RendererWebAppRuntimeOptions) {
   const currentWebAppUrlsByKey = new Map<string, string>();
@@ -195,7 +198,8 @@ export function createRendererWebAppRuntime({
   }
 
   function resolveProjectWebApp(projectId: string | undefined, webAppId: string) {
-    const project = getProjects().find((candidate) => candidate.id === projectId);
+    const global = getGlobalWorkspace();
+    const project = global.id === projectId ? global : getProjects().find((candidate) => candidate.id === projectId);
     if (!project) {
       return null;
     }
@@ -229,7 +233,10 @@ export function createRendererWebAppRuntime({
       return webApp ? { paneNode: node, project, webApp } : null;
     }
 
-    for (const project of getProjects()) {
+    const projects = [...getProjects()];
+    const global = getGlobalWorkspace();
+    if (!projects.some(project => project.id === global.id)) projects.push(global);
+    for (const project of projects) {
       const target = findInLayout(project, getPaneLayout(project));
       if (target) {
         return target;
@@ -290,7 +297,8 @@ export function createRendererWebAppRuntime({
     targetProjectId: string | undefined,
     webAppId: string,
     sourceWebAppKey = "",
-    sourceWebAppUrl = ""
+    sourceWebAppUrl = "",
+    inPage = false
   ) {
     const currentProject = getCurrentView() === "project" ? getCurrentProject() : null;
     const sourceTarget = sourceWebAppKey
@@ -311,7 +319,10 @@ export function createRendererWebAppRuntime({
     currentWebAppUrlsByKey.set(sourceKey, sourceUrl);
     liveWebAppUrlKeys.add(sourceKey);
     persistPaneLayout(sourceTarget.project);
-    void invokeWebApp("navigateWebApp", sourceKey, "home", sourceUrl);
+    void invokeWebApp("navigateWebApp", sourceKey, inPage ? "soft-open" : "home", sourceUrl).then(result => {
+      if (inPage && result !== true) return invokeWebApp("navigateWebApp", sourceKey, "home", sourceUrl);
+      return result;
+    });
   }
 
   function activateProjectWebApp(
@@ -321,7 +332,7 @@ export function createRendererWebAppRuntime({
     options: ActivateProjectWebAppOptions = {}
   ) {
     const target = resolveProjectWebApp(projectId, webAppId);
-    if (!target || typeof selectProject !== "function") {
+    if (!target || (isGlobalWorkspace(target.project) ? typeof selectGlobal !== "function" : typeof selectProject !== "function")) {
       return false;
     }
 
@@ -330,11 +341,14 @@ export function createRendererWebAppRuntime({
         target.project.id,
         webAppId,
         options.sourceWebAppKey,
-        options.restoreSourceWebAppUrl
+        options.restoreSourceWebAppUrl,
+        options.restoreSourceInPage
       );
     }
-    if (getCurrentView() !== "project" || getCurrentProject()?.id !== target.project.id) {
-      selectProject(String(target.project.id || ""));
+    if (isGlobalWorkspace(target.project)) {
+      if (getCurrentView() !== "global") selectGlobal?.();
+    } else if (getCurrentView() !== "project" || getCurrentProject()?.id !== target.project.id) {
+      selectProject?.(String(target.project.id || ""));
     }
     return openResolvedProjectWebApp(target, url);
   }

@@ -179,7 +179,7 @@ type BoatyardPluginRendererGlobal = Window & {
       projectId: string | undefined,
       webAppId: string,
       url: string,
-      options?: { restoreSourceWebAppUrl?: string; sourceWebAppKey?: string }
+      options?: { restoreSourceWebAppUrl?: string; sourceWebAppKey?: string; restoreSourceInPage?: boolean }
     ) => boolean;
     openProjectWebApp?: (projectId: string | undefined, webAppId: string, url: string) => void;
     openProjectWebAppInPage?: (projectId: string | undefined, webAppId: string, url: string) => boolean;

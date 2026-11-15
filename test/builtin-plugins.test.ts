@@ -34,6 +34,7 @@ type PluginPane = {
     browserControls?: "compact" | "full" | "hidden";
     items: Array<{ activeUrlPatterns?: string[]; id: string; label: string; url?: string; webAppId?: string }>;
     showAddressBar?: boolean;
+    showHomeButton?: boolean;
   } | null;
   resolveSidePanel?: (context: unknown) => {
     defaultOpen?: boolean;
@@ -2441,3 +2442,86 @@ test("Pier service matches worktree projects inside the Boatyard source path", a
 });
 
 export {};
+
+test("TwiCC Timeline is a Global pane using the configured instance without a Session Flow sidebar", () => {
+  const registry = loadRendererPluginEnvironment();
+  registry.applyEnabledState({});
+  const pane = registry.listPanes({ scope: "global", kind: "wcv" })
+    .find((candidate: PluginPane) => candidate.id === "boatyard.twicc.timelinePane");
+  assert.ok(pane);
+  assert.equal(pane.title, "TwiCC Timeline");
+  assert.equal(pane.resolveUrl({ globalPluginConfig: { twiccBaseUrl: "https://twicc.example.test/app/" } }),
+    "https://twicc.example.test/app/projects");
+  assert.equal(pane.renderSidePanel, undefined);
+  assert.equal(pane.resolveSidePanel, undefined);
+  assert.equal(pane.resolveNavigation({})?.showHomeButton, true);
+  assert.equal(registry.listPanes({ scope: "project", kind: "wcv" })
+    .some((candidate: PluginPane) => candidate.id === "boatyard.twicc.timelinePane"), false);
+});
+
+test("TwiCC routes between Global timeline and project conversations without redirecting project timelines", async () => {
+  const { context, registry } = loadRendererPluginContext();
+  const activations: unknown[][] = [];
+  const lookups: unknown[] = [];
+  context.window.boatyard.invokePlugin = async (_plugin: string, action: string, payload: unknown) => {
+    if (action !== "resolveSessionNavigationTarget") return {};
+    lookups.push(payload);
+    return { boatyardProjectId: "target-project", sessionId: "s1", twiccProjectId: "p1",
+      url: "http://localhost:3500/project/p1/session/s1" };
+  };
+  context.window.BoatyardPaneNavigation = {
+    activateProjectWebApp(...args: unknown[]) { activations.push(args); return true; }
+  };
+  registry.applyEnabledState({});
+  const emit = (key: string, previousUrl: string, url: string) => context.window.dispatchEvent(
+    new context.CustomEvent("boatyard:webapp-url-changed", { detail: { key, previousUrl, url } }));
+  const timeline = "http://localhost:3500/projects?workspace=example";
+  const session = "http://localhost:3500/project/p1/session/s1";
+  emit("global-pane:twicc-timeline", timeline, session);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(plain(activations), [["target-project", "twicc-plugin", session, {
+    restoreSourceWebAppUrl: timeline, sourceWebAppKey: "global-pane:twicc-timeline", restoreSourceInPage: true
+  }]]);
+  emit("global-pane:twicc-timeline", session, timeline);
+  assert.equal(activations.length, 1, "restoring the timeline does not route again");
+  emit("project-pane:twicc-plugin", session, "http://localhost:3500/project/p1");
+  emit("project-pane:twicc-plugin", session, "https://elsewhere.example/projects");
+  assert.equal(activations.length, 1, "project timelines and unrelated instances stay in place");
+  emit("project-pane:twicc-plugin", session, timeline);
+  assert.deepEqual(plain(activations[1]), ["__global__", "twicc-timeline", "", {
+    restoreSourceWebAppUrl: session, sourceWebAppKey: "project-pane:twicc-plugin", restoreSourceInPage: true
+  }]);
+  emit("project-pane:twicc-plugin", timeline, session);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(activations.length, 2, "restoring the conversation does not route again");
+  assert.equal(lookups.length, 1);
+  emit("project-pane:twicc-plugin", session, timeline);
+  assert.equal(activations.length, 3, "another click routes immediately after restoration");
+  emit("global-pane:twicc-timeline", timeline, session);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(activations.length, 4, "the same session can be reopened from the preserved timeline");
+});
+
+test("opening the global timeline cancels an older pending session lookup", async () => {
+  const { context, registry } = loadRendererPluginContext();
+  const activations: unknown[][] = [];
+  let completeLookup!: (value: unknown) => void;
+  const lookup = new Promise(resolve => { completeLookup = resolve; });
+  context.window.boatyard.invokePlugin = async (_plugin: string, action: string) => (
+    action === "resolveSessionNavigationTarget" ? lookup : {}
+  );
+  context.window.BoatyardPaneNavigation = {
+    activateProjectWebApp(...args: unknown[]) { activations.push(args); return true; }
+  };
+  registry.applyEnabledState({});
+  const emit = (url: string) => context.window.dispatchEvent(new context.CustomEvent("boatyard:webapp-url-changed", {
+    detail: { key: "project-pane:twicc-plugin", previousUrl: "http://localhost:3500/project/source", url }
+  }));
+  emit("http://localhost:3500/project/target/session/pending");
+  emit("http://localhost:3500/projects");
+  completeLookup({ boatyardProjectId: "target", sessionId: "pending", twiccProjectId: "target",
+    url: "http://localhost:3500/project/target/session/pending" });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(activations.length, 1);
+  assert.equal(activations[0][0], "__global__");
+});

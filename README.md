@@ -180,8 +180,17 @@ Implemented built-in plugins:
 - [Create a Boatyard project through MCP](docs/project-creation-mcp.md).
 - [Click web content through Boatyard MCP](docs/pane-click-mcp.md).
 - [Fill form fields through Boatyard MCP](docs/pane-fill-mcp.md).
-- `boatyard.twicc`: Twicc conversation pane with a configurable, resizable Session Flow sidebar and compact browser controls; standalone Session Flow pane and widget; global/project settings; project creation action; and service.
+- `boatyard.twicc`: Twicc conversation pane with a configurable, resizable Session Flow sidebar and compact browser controls; standalone Session Flow pane and widget; a TwiCC Timeline pane in Global; global/project settings; project creation action; and service.
 - `boatyard.telegram`: Telegram project topic pane, widget, global/project settings, and service.
+
+In Global, select **TwiCC Timeline** from a pane menu to view activity across
+projects using the configured TwiCC instance. Opening a session from this pane
+activates its owning Boatyard project and conversation pane. Opening TwiCC's
+global timeline from a project activates the existing Global timeline pane, or
+selects it in the first Global pane if needed. Project-specific timelines stay
+in their project. Routing restores the source view through in-page navigation
+and reuses the Global pane's current URL and filters. Sessions without a matching
+Boatyard project remain available inside TwiCC.
 
 Drag a Session Flow card onto an open TwiCC chat to insert a named session link
 in its draft. The card stays in its lane. The card menu also offers **Insert link

@@ -767,3 +767,65 @@ test("project webapps expose built-in icons and leave URL panes eligible for fav
 });
 
 export {};
+
+test("Global pane activation reuses its timeline and restores either source without reloading", async () => {
+  const project = { id: "project-1", sourcePath: "/workspace/example" };
+  const global = { id: "__global__", isGlobalWorkspace: true };
+  const projectPane = { type: "pane", id: "project-pane", selectedWebAppId: "twicc-plugin" };
+  const globalPane = { type: "pane", id: "global-pane", selectedWebAppId: "twicc-timeline" };
+  const sessionUrl = "https://twicc.example.test/project/p/session/s";
+  const timelineUrl = "https://twicc.example.test/projects?workspace=example";
+  let view = "project";
+  const navigations: unknown[][] = [];
+  const selections: string[] = [];
+  const original = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = ((fn: FrameRequestCallback) => { fn(0); return 1; }) as typeof requestAnimationFrame;
+  try {
+    const runtime = createRendererWebAppRuntime({
+      boatyard: { navigateWebApp: async (...args: unknown[]) => { navigations.push(args); return true; } } as never,
+      findFirstPaneNode: (node: unknown) => node,
+      findPaneNode: (node: unknown) => node,
+      findPaneNodeBySelectedWebApp: (node: { selectedWebAppId: string }, id: string) => node.selectedWebAppId === id ? node : null,
+      getCurrentProject: () => project,
+      getCurrentView: () => view,
+      getGlobalPluginConfig: () => ({}),
+      getGlobalWorkspace: () => global,
+      getPaneLayout: (item: { id: string }) => item.id === global.id ? globalPane : projectPane,
+      getPluginPaneDefinitions: (filter: { scope?: string; kind?: string }) => filter.kind === "wcv" ? [{
+        id: filter.scope === "global" ? "timeline" : "chat",
+        webAppId: filter.scope === "global" ? "twicc-timeline" : "twicc-plugin",
+        key: filter.scope === "global" ? "twicc-timeline" : "twicc-plugin",
+        scope: filter.scope, kind: "wcv", pluginId: "boatyard.twicc", title: "TwiCC",
+        resolveUrl: () => filter.scope === "global" ? "https://twicc.example.test/projects" : "https://twicc.example.test/project/p"
+      }] : [],
+      getProjectPluginConfig: () => ({}), getProjectWidgetPanes: () => [], getProjects: () => [project],
+      getSettings: () => ({}), isGlobalWorkspace: (item: { id: string }) => item.id === global.id,
+      paneLayoutState: { setSelectedWebAppForPane: () => undefined, setSelectedWebAppForProject: () => undefined },
+      persistPaneLayout: () => undefined, renderWorkspacePaneArea: () => undefined,
+      selectProject: (id: string) => { selections.push(id); view = "project"; },
+      selectGlobal: () => { selections.push(global.id); view = "global"; }
+    });
+    runtime.setCurrentWebAppUrl("global-pane:twicc-timeline", timelineUrl);
+    runtime.setCurrentWebAppUrl("project-pane:twicc-plugin", "https://twicc.example.test/projects");
+    assert.equal(runtime.activateProjectWebApp(global.id, "twicc-timeline", "", {
+      sourceWebAppKey: "project-pane:twicc-plugin", restoreSourceWebAppUrl: sessionUrl, restoreSourceInPage: true
+    }), true);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(selections, [global.id]);
+    assert.deepEqual(navigations, [["project-pane:twicc-plugin", "soft-open", sessionUrl]]);
+    const timeline = runtime.getProjectWebApps(global, "global-pane").find((app: { id?: string }) => app.id === "twicc-timeline");
+    assert.equal(runtime.getCurrentWebAppUrl(timeline), timelineUrl, "returning preserves the remembered timeline URL");
+    assert.equal(runtime.getProjectIdForWebAppKey("global-pane:twicc-timeline"), global.id);
+    runtime.setCurrentWebAppUrl("global-pane:twicc-timeline", sessionUrl);
+    assert.equal(runtime.activateProjectWebApp(project.id, "twicc-plugin", sessionUrl, {
+      sourceWebAppKey: "global-pane:twicc-timeline", restoreSourceWebAppUrl: timelineUrl, restoreSourceInPage: true
+    }), true);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(selections, [global.id, project.id]);
+    assert.deepEqual(navigations, [
+      ["project-pane:twicc-plugin", "soft-open", sessionUrl],
+      ["global-pane:twicc-timeline", "soft-open", timelineUrl]
+    ]);
+    assert.equal(globalPane.selectedWebAppId, "twicc-timeline");
+  } finally { globalThis.requestAnimationFrame = original; }
+});
