@@ -1,6 +1,52 @@
 {
-  "generatedForVersion": "0.21.1",
+  "generatedForVersion": "0.22.0",
   "releases": [
+    {
+      "version": "0.22.0",
+      "date": "2026-11-28",
+      "features": [
+        {
+          "category": "Added",
+          "title": "GitHub project import",
+          "body": "Paste a repository link, review its details and suggested destination, then clone with progress and cancellation before completing project setup."
+        },
+        {
+          "category": "Added",
+          "title": "Import destination rules",
+          "body": "Configure ordered rules in Global settings to suggest directories based on repository origin, ownership, contributions, visibility, and fork status."
+        },
+        {
+          "category": "Added",
+          "title": "Global TwiCC timeline",
+          "body": "Browse activity across projects, open sessions in their owning project, and return to the Global timeline."
+        },
+        {
+          "category": "Added",
+          "title": "Session links from Session Flow",
+          "body": "Insert a named session link into the last focused visible TwiCC chat from a card menu, or drag a card into a chat while preserving its draft."
+        },
+        {
+          "category": "Changed",
+          "title": "Inactive session folding",
+          "body": "Fold older In progress sessions into a compact section with bulk done and archive actions. The inactivity threshold defaults to 15 days and can be changed or disabled."
+        },
+        {
+          "category": "Changed",
+          "title": "New session placement",
+          "body": "New In progress sessions appear at the top by default, with a Global setting to place them at the bottom."
+        },
+        {
+          "category": "Changed",
+          "title": "Clearer plugin settings",
+          "body": "Settings with two to six choices now show radio buttons so options can be compared directly."
+        },
+        {
+          "category": "Fixed",
+          "title": "NVIDIA graphics stability on Linux",
+          "body": "Use software video decoding when the NVIDIA kernel driver is loaded to avoid GPU crashes while keeping WebGL and compositing accelerated."
+        }
+      ]
+    },
     {
       "version": "0.21.1",
       "date": "2026-10-19",

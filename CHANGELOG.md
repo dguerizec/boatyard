@@ -4,16 +4,28 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). As a small deviation, each release opens with a one-line **Summary** recapping its highlights, and some entries include illustrative screenshots in nested sub-lists.
 
-## [Unreleased]
+## [0.22.0] - 2026-11-28
 
 ### Summary
 
-- **Unreleased: GitHub Project Import** — Import repositories with an explained destination suggestion and configurable routing rules.
+- **v0.22.0: Import and Session Flow** — Import GitHub projects, navigate TwiCC across projects, organize sessions more easily, and benefit from improved graphics stability on Linux with NVIDIA.
 
 ### Added
 
-- **GitHub project import** — Paste a GitHub repository link, inspect ownership and contribution signals, clone with progress and cancellation, then complete the existing project creation workflow.
-- **Import destination rules** — Configure ordered directory rules in Global settings using repository origin, ownership, contributions, visibility, and fork criteria. Directory names and priorities are fully editable.
+- **GitHub project import** — Paste a repository link, review its details and suggested destination, then clone with progress and cancellation before completing project setup.
+- **Import destination rules** — Configure ordered rules in Global settings to suggest directories based on repository origin, ownership, contributions, visibility, and fork status.
+- **Global TwiCC timeline** — Browse activity across projects, open sessions in their owning project, and return to the Global timeline.
+- **Session links from Session Flow** — Insert a named session link into the last focused visible TwiCC chat from a card menu, or drag a card into a chat while preserving its draft.
+
+### Changed
+
+- **Inactive session folding** — Fold older In progress sessions into a compact section with bulk done and archive actions. The inactivity threshold defaults to 15 days and can be changed or disabled.
+- **New session placement** — New In progress sessions appear at the top by default, with a Global setting to place them at the bottom.
+- **Clearer plugin settings** — Settings with two to six choices now show radio buttons so options can be compared directly.
+
+### Fixed
+
+- **NVIDIA graphics stability on Linux** — Use software video decoding when the NVIDIA kernel driver is loaded to avoid GPU crashes while keeping WebGL and compositing accelerated.
 
 ## [0.21.1] - 2026-10-19
 
