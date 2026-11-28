@@ -67,6 +67,7 @@ import type { UnknownRecord } from "./rendererRecords.js";
       element: HTMLDivElement;
       message: HTMLSpanElement;
     } | null;
+    syncChoices?: () => void;
     field: PluginGlobalSettingsField;
     input: HTMLInputElement | HTMLSelectElement;
   };
@@ -948,8 +949,17 @@ export function createGlobalSettingsViews({
       const inputs = new Map<string, PluginFieldState>();
 
       for (const field of section.fields as PluginGlobalSettingsField[]) {
-        const label = document.createElement("label");
-        label.textContent = field.label;
+        const showChoices = field.type === "select" && (field.options?.length || 0) > 1
+          && (field.options?.length || 0) < 7;
+        const label = document.createElement(showChoices ? "fieldset" : "label");
+        if (showChoices) {
+          label.className = "plugin-settings-choices";
+          const legend = document.createElement("legend");
+          legend.textContent = field.label;
+          label.append(legend);
+        } else {
+          label.textContent = field.label;
+        }
 
         const input = field.type === "select"
           ? document.createElement("select")
@@ -984,6 +994,37 @@ export function createGlobalSettingsViews({
           label.append(description);
         }
         const fieldState: PluginFieldState = { field, input, action: null };
+        if (showChoices && input instanceof HTMLSelectElement) {
+          // Keep the select as the value adapter used by plugin validation and field actions.
+          input.hidden = true;
+          const choices = document.createElement("div");
+          choices.className = "plugin-settings-choice-options";
+          const radios: HTMLInputElement[] = [];
+          for (const option of Array.from(input.options)) {
+            const choice = document.createElement("label");
+            const radio = document.createElement("input");
+            radio.type = "radio";
+            radio.name = field.key;
+            radio.value = option.value;
+            radio.checked = input.value === option.value;
+            radio.disabled = field.readOnly === true;
+            radio.addEventListener("change", () => {
+              if (!radio.checked) return;
+              input.value = radio.value;
+              input.dataset.edited = "true";
+              input.dispatchEvent(new Event("input", { bubbles: true }));
+              input.dispatchEvent(new Event("change", { bubbles: true }));
+            });
+            radios.push(radio);
+            choice.append(radio, document.createTextNode(option.textContent || option.value));
+            choices.append(choice);
+          }
+          fieldState.syncChoices = () => {
+            for (const radio of radios) radio.checked = radio.value === input.value;
+          };
+          input.addEventListener("change", fieldState.syncChoices);
+          input.after(choices);
+        }
 
         if (field.action) {
           const fieldAction = field.action;
@@ -1094,6 +1135,7 @@ export function createGlobalSettingsViews({
           }
 
           input.value = String(value || "");
+          inputs.get(key)?.syncChoices?.();
           if (options.markEdited) {
             input.dataset.edited = "true";
           }
