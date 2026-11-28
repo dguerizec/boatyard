@@ -1753,4 +1753,17 @@ test("createTwiccProject can create through CLI without granting or propagating 
   assert.equal(calls.some((call) => call.args.includes("--trust") || call.args.includes("--propagate")), false);
 });
 
+test("new In progress sessions respect global placement without changing manual order", () => {
+  const rows = [
+    { id: "manual-b", annotations: { boatyard: { sessionFlowLane: "in_progress", sessionFlowOrder: 1 } } },
+    { id: "older", created_at: "2026-01-01T00:00:00Z" },
+    { id: "newer", created_at: "2026-02-01T00:00:00Z" },
+    { id: "manual-a", annotations: { boatyard: { sessionFlowLane: "in_progress", sessionFlowOrder: 0 } } }
+  ];
+  const processes = rows.map(row => ({ session_id: row.id, state: "assistant_turn" }));
+  const ids = (position?: string) => getTwiccSessionFlow(rows, processes, position).map((row: { id: string }) => row.id);
+  assert.deepEqual(ids(), ["newer", "older", "manual-a", "manual-b"]);
+  assert.deepEqual(ids("bottom"), ["manual-a", "manual-b", "older", "newer"]);
+});
+
 export {};

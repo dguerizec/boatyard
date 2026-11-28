@@ -103,6 +103,7 @@ type TwiccProjectProcessStatus = {
 };
 type TwiccProjectProcessStatuses = Record<string, TwiccProjectProcessStatus>;
 type TwiccGlobalConfig = {
+  twiccSessionFlowNewSessionPosition?: unknown;
   twiccApiToken?: unknown;
   twiccBaseUrl?: unknown;
 };
@@ -631,7 +632,8 @@ function hasOpenSessionRun(session: TwiccSession): boolean {
 
 function getTwiccSessionFlow(
   sessions: unknown,
-  processes: unknown
+  processes: unknown,
+  newSessionPosition: unknown = "top"
 ): TwiccSessionFlowItem[] {
   const processBySessionId = new Map(
     (Array.isArray(processes) ? processes : [])
@@ -678,7 +680,21 @@ function getTwiccSessionFlow(
         spawnedBy: String(session.spawned_by || "").trim()
       };
     })
-    .sort(compareSessionFlowItems);
+    .sort((left, right) => {
+      if (left.lane === "in_progress" && right.lane === "in_progress") {
+        const leftOrdered = Number.isInteger(left.order);
+        const rightOrdered = Number.isInteger(right.order);
+        const bottom = newSessionPosition === "bottom";
+        if (leftOrdered !== rightOrdered) {
+          return leftOrdered ? (bottom ? -1 : 1) : (bottom ? 1 : -1);
+        }
+        if (!leftOrdered) {
+          const comparison = left.creationTime - right.creationTime || left.id.localeCompare(right.id);
+          return bottom ? comparison : -comparison;
+        }
+      }
+      return compareSessionFlowItems(left, right);
+    });
 
   return placeSpawnedSessionsAfterParents(orderedSessions)
     .map(({
@@ -927,7 +943,7 @@ async function loadTwiccSessionFlow(
   const processes = sessions.every((session) => Object.hasOwn(session, "process"))
     ? sessions.map((session) => sessionProcess(session as Record<string, unknown>)).filter((process) => process !== null)
     : await readTwiccRows("processes", { includeHidden: true }, options);
-  return getTwiccSessionFlow(sessions, processes);
+  return getTwiccSessionFlow(sessions, processes, options.globalConfig?.twiccSessionFlowNewSessionPosition);
 }
 
 function snapshotError(code: string): Error & { code: string } {
@@ -989,7 +1005,7 @@ async function collectTwiccSessionFlowSnapshot(project: string, boatyardProjectI
   const processes = sessions.every((session) => Object.hasOwn(session, "process"))
     ? rows.map(sessionProcess).filter((process) => process !== null)
     : await readTwiccRows("processes", { includeHidden: true }, options);
-  const flow = getTwiccSessionFlow(sessions, processes);
+  const flow = getTwiccSessionFlow(sessions, processes, options.globalConfig?.twiccSessionFlowNewSessionPosition);
   const byId = new Map(sessions.map((session) => [session.id, session]));
   const scope = [
     shouldUseRpc(options) ? "rpc" : "local_cli", normalizeBaseUrl(options.globalConfig?.twiccBaseUrl),

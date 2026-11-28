@@ -67,10 +67,11 @@ const pane = registry.listPanes({ scope: 'project', kind: 'dom' })
 const host = document.createElement('div');
 host.style.width = '420px';
 document.body.append(host);
+const globalConfig = { twiccBaseUrl: 'https://twicc.example.test' };
 const cleanup = pane.render(host, {
   project: { id: 'example', sourcePath: '/workspace/example' }, paneId: 'kanban',
   pluginConfig: { twiccProjectUrl: 'https://twicc.example.test/project/example' },
-  globalPluginConfig: { twiccBaseUrl: 'https://twicc.example.test' }
+  globalPluginConfig: globalConfig
 });
 await settle();
 const insertedLinks = [];
@@ -81,6 +82,54 @@ const lane = id => host.querySelector(`[data-lane="${id}"]`);
 const laneOf = id => card(id)?.closest('[data-lane]')?.dataset.lane;
 const refresh = () => timers.at(-1)();
 const openMenu = id => card(id).querySelector('.twicc-session-flow-move').click();
+serverSessions.push(
+  { id: 'old', title: 'Old session', lane: 'in_progress', lastActivityAt: new Date(Date.now() - 16 * 86400000).toISOString() },
+  { id: 'old-two', title: 'Second old session', lane: 'in_progress', lastActivityAt: new Date(Date.now() - 16 * 86400000).toISOString() },
+  { id: 'running-old', title: 'Running session', lane: 'in_progress', processState: 'assistant_turn', lastActivityAt: '2020-01-01T00:00:00Z' }
+);
+refresh();
+await settle();
+const olderPanel = host.querySelector('.twicc-session-flow-older');
+check(olderPanel && !olderPanel.open, 'Old sessions are folded by default');
+check(card('old').closest('details') === olderPanel, 'Inactive sessions enter the older panel');
+check(!card('running-old').closest('details'), 'Running sessions stay visible');
+globalConfig.twiccSessionFlowCutoffDays = '30';
+refresh();
+await settle();
+check(!host.querySelector('.twicc-session-flow-older'), 'The global cutoff can be increased');
+globalConfig.twiccSessionFlowCutoffDays = '0';
+refresh();
+await settle();
+check(!host.querySelector('.twicc-session-flow-older'), 'Zero disables folding');
+globalConfig.twiccSessionFlowCutoffDays = '15';
+refresh();
+await settle();
+host.querySelector('.twicc-session-flow-older').open = true;
+host.querySelector('.twicc-session-flow-older-actions button[title="Mark older sessions done"]').click();
+await settle();
+check(writes.at(-1).lane === 'done' && ['old', 'old-two'].every(id => writes.at(-1).sessionIds.includes(id)), 'The global action marks all older sessions done');
+pendingWrites.shift().resolve();
+await settle();
+check(laneOf('old') === 'done', 'Mark done moves an older session to Done');
+serverSessions = serverSessions.filter(session => !['old', 'old-two', 'running-old'].includes(session.id));
+serverSessions.push({ id: 'old-archive', title: 'Archive old session', lane: 'in_progress', lastActivityAt: '2020-01-01T00:00:00Z' });
+refresh();
+await settle();
+const collapsedOlder = host.querySelector('.twicc-session-flow-older');
+collapsedOlder.open = false;
+host.querySelector('.twicc-session-flow-older-actions button[title="Archive older sessions"]').click();
+await settle();
+check(!collapsedOlder.open, 'Global actions do not toggle the older section');
+check(archives.length === 0, 'Bulk archive asks for confirmation');
+const olderArchiveDialog = document.querySelector('.twicc-session-flow-archive-dialog');
+check(olderArchiveDialog && olderArchiveDialog.textContent.includes('Older sessions'), 'Archive confirmation identifies the older section');
+olderArchiveDialog.querySelector('form').requestSubmit();
+await settle();
+check(archives.join(',') === 'old-archive' && !card('old-archive') && card('a'), 'Bulk archive targets only older sessions');
+archives.length = 0;
+writes.length = 0;
+refresh();
+await settle();
 openMenu('a');
 const insertLinkButton = [...document.querySelectorAll('.twicc-session-flow-menu button')]
   .find(button => button.textContent === 'Insert link in message');

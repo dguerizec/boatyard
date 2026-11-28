@@ -12,6 +12,8 @@
   };
 
   type TwiccConfig = {
+    twiccSessionFlowCutoffDays?: string;
+    twiccSessionFlowNewSessionPosition?: string;
     twiccApiToken?: string;
     twiccBaseUrl?: string;
     twiccPaneBrowserControls?: string;
@@ -1989,6 +1991,7 @@
     const twiccWebAppKey = String(twiccWebAppState?.key || "");
     let activeSessionId = getSessionIdFromUrl(twiccWebAppState?.url);
     let sessions: TwiccSessionFlowItem[] = [];
+    let olderSessionsExpanded = false;
     let searchQuery = "";
     let disposed = false;
     let loading = false;
@@ -2240,7 +2243,8 @@
       const pending = [...pendingCreatedSessions.values()]
         .sort((left, right) => right.createdAt - left.createdAt)
         .map((entry) => entry.item);
-      return [...pending, ...loadedSessions];
+      return props.globalPluginConfig?.twiccSessionFlowNewSessionPosition === "bottom"
+        ? [...loadedSessions, ...pending.reverse()] : [...pending, ...loadedSessions];
     }
 
     function getOrderedLaneSessions(lane: TwiccSessionFlowLane): TwiccSessionFlowItem[] {
@@ -2261,7 +2265,8 @@
         && centerY >= previewRect.top && centerY <= previewRect.bottom) {
         return sessionInsertionTarget;
       }
-      const cards = [...list.querySelectorAll<HTMLElement>(".twicc-session-flow-card")];
+      const cards = [...list.querySelectorAll<HTMLElement>(".twicc-session-flow-card")]
+        .filter((card) => card.getClientRects().length > 0);
       const halfHeight = draggedSessionGhostHeight / 2;
       const rowGap = Number.parseFloat(getComputedStyle(list).rowGap) || 0;
       // Subtract the preview's contribution without detaching the browser's
@@ -2699,7 +2704,7 @@
       }
     }
 
-    function openArchiveAllDialog(): void {
+    function openArchiveAllDialog(target?: { ids: () => string[]; label: string }): void {
       if (archiveAllDialog) {
         archiveAllDialog.focus();
         return;
@@ -2714,7 +2719,7 @@
       const header = document.createElement("header");
       header.className = "plugin-settings-dialog-header";
       const title = document.createElement("h3");
-      title.textContent = searchQuery ? "Archive matching done sessions" : "Archive all done sessions";
+      title.textContent = target ? "Archive older sessions" : searchQuery ? "Archive matching done sessions" : "Archive all done sessions";
       const closeButton = document.createElement("button");
       closeButton.className = "icon-button";
       closeButton.type = "button";
@@ -2742,13 +2747,13 @@
       actions.append(cancelButton, submitButton);
 
       function updateConfirmation(): string[] {
-        const doneSessionIds = getOrderedLaneSessions("done").filter(matchesSearch).map((session) => session.id);
-        const count = doneSessionIds.length;
+        const targetSessionIds = target ? target.ids() : getOrderedLaneSessions("done").filter(matchesSearch).map((session) => session.id);
+        const count = targetSessionIds.length;
         copy.textContent = count
-          ? `Archive all ${count}${searchQuery ? " matching" : ""} ${count === 1 ? "session" : "sessions"} in Done? This stops any running agents and removes ${count === 1 ? "it" : "them"} from this board.`
-          : "There are no sessions left to archive in Done.";
+          ? `Archive all ${count}${searchQuery ? " matching" : ""} ${count === 1 ? "session" : "sessions"} in ${target?.label || "Done"}? This stops any running agents and removes ${count === 1 ? "it" : "them"} from this board.`
+          : `There are no sessions left to archive in ${target?.label || "Done"}.`;
         submitButton.disabled = count === 0;
-        return doneSessionIds;
+        return targetSessionIds;
       }
 
       form.append(header, confirmation, actions);
@@ -3435,7 +3440,9 @@
           userMessageCount: 1
         };
         pendingCreatedSessions.set(created.sessionId, { createdAt, item: createdItem });
-        sessions = [createdItem, ...sessions.filter((session) => session.id !== created.sessionId)];
+        const remaining = sessions.filter((session) => session.id !== created.sessionId);
+        sessions = props.globalPluginConfig?.twiccSessionFlowNewSessionPosition === "bottom"
+          ? [...remaining, createdItem] : [createdItem, ...remaining];
         clearSessionCreationDraft(creationDraftStorageKey);
         composerMode = "";
         creationRequestId += 1;
@@ -3815,7 +3822,7 @@
         archiveAllButton.disabled = laneSessions.length === 0
           || widget.dataset.archiving === "true"
           || widget.dataset.moving === "true";
-        archiveAllButton.addEventListener("click", openArchiveAllDialog);
+        archiveAllButton.addEventListener("click", () => openArchiveAllDialog());
         laneHeader.append(archiveAllButton);
       }
 
@@ -3830,7 +3837,65 @@
         }
       }
       if (laneSessions.length) {
-        list.append(...laneSessions.map(createSessionCard));
+        const configuredDays = Number(props.globalPluginConfig?.twiccSessionFlowCutoffDays ?? 15);
+        const days = Number.isFinite(configuredDays) && configuredDays >= 0 ? configuredDays : 15;
+        const cutoff = Date.now() - days * 86400000;
+        const isOlder = (session: TwiccSessionFlowItem): boolean => lane.id === "in_progress"
+          && days > 0
+          && !["assistant_turn", "starting", "awaiting_user_input"].includes(session.processState || "")
+          && Date.parse(session.lastActivityAt || "") < cutoff;
+        const older = laneSessions.filter(isOlder);
+        list.append(...laneSessions.filter((session) => !isOlder(session)).map(createSessionCard));
+        if (older.length) {
+          const details = document.createElement("details");
+          details.className = "twicc-session-flow-older";
+          details.open = olderSessionsExpanded || Boolean(searchQuery);
+          details.addEventListener("toggle", () => { olderSessionsExpanded = details.open; });
+          const summary = document.createElement("summary");
+          const summaryLabel = document.createElement("span");
+          summaryLabel.className = "twicc-session-flow-heading";
+          const olderLabel = document.createElement("span");
+          olderLabel.className = "twicc-session-flow-heading-label";
+          const olderCount = document.createElement("span");
+          olderCount.className = "twicc-session-flow-count";
+          olderCount.textContent = String(older.length);
+          olderLabel.append(document.createTextNode("Older sessions"), olderCount);
+          summaryLabel.append(olderLabel);
+          const actions = document.createElement("span");
+          actions.className = "twicc-session-flow-older-actions";
+          const olderIds = (): string[] => sessions.filter(isOlder).filter(matchesSearch).map((session) => session.id);
+          for (const action of [
+            { label: "Mark older sessions done", icon: "check", path: "M20 6 9 17l-5-5", run: () => moveSessions(olderIds(), "done") },
+            { label: "Archive older sessions", icon: "archive", path: "M3 3h18v4H3z M5 7v14h14V7 M10 11h4", run: () => openArchiveAllDialog({ ids: olderIds, label: "Older sessions" }) }
+          ]) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.title = action.label;
+            button.setAttribute("aria-label", action.label);
+            const icon = props.createToolIcon?.(action.icon) || document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            if (!icon.hasChildNodes()) {
+              icon.setAttribute("viewBox", "0 0 24 24");
+              icon.setAttribute("fill", "none");
+              icon.setAttribute("stroke", "currentColor");
+              icon.setAttribute("stroke-width", "2");
+              const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+              path.setAttribute("d", action.path);
+              icon.append(path);
+            }
+            icon.setAttribute("aria-hidden", "true");
+            button.append(icon);
+            button.disabled = widget.dataset.archiving === "true" || widget.dataset.moving === "true";
+            button.addEventListener("click", (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              void action.run();
+            });
+            actions.append(button);
+          }
+          summary.append(summaryLabel, actions);
+          details.append(summary, ...older.map(createSessionCard));
+          list.append(details);
+        }
       } else {
         const empty = document.createElement("span");
         empty.className = "twicc-session-flow-empty";
@@ -4681,6 +4746,23 @@
           id: "boatyard.twicc.global",
           title: "Twicc",
           fields: [
+            {
+              key: "twiccSessionFlowCutoffDays",
+              label: "In progress inactivity cutoff (days)",
+              type: "text",
+              valueType: "text",
+              defaultValue: "15",
+              description: "Fold inactive sessions into Older sessions after this many days. Use 0 to disable."
+            },
+            {
+              key: "twiccSessionFlowNewSessionPosition",
+              label: "New session position",
+              type: "select",
+              valueType: "text",
+              defaultValue: "top",
+              options: [{ value: "top", label: "Top" }, { value: "bottom", label: "Bottom" }],
+              description: "Where new In progress sessions appear, including sessions created in TwiCC or through MCP."
+            },
             {
               key: "twiccBaseUrl",
               label: "Twicc base URL",

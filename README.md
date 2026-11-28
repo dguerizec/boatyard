@@ -198,6 +198,15 @@ in message**, targeting the last focused TwiCC chat in the same window when that
 chat is still visible. Open and focus a chat first if no destination is available.
 Both actions preserve the existing draft and never send the message.
 
+The global Twicc plugin settings include an **In progress inactivity cutoff
+(days)**, defaulting to 15 (0 disables folding). Older inactive sessions appear
+in a collapsed **Older sessions** section with **Mark done** and **Archive** icon buttons for the whole section.
+Archiving asks for confirmation; individual actions remain in each card menu. Running sessions remain visible, and searching opens
+matching older sessions. Folding does not change a session's lane or archive it.
+**New session position** defaults to **Top** and can be set to **Bottom** for
+In progress sessions created through Boatyard, MCP, or TwiCC. Explicit manual
+ordering and spawned-session placement remain respected.
+
 In Session Flow, the search field filters sessions by title or branch, ignoring
 case. Escape in the field clears the filter; bulk selection and archive actions
 apply only to matching sessions. Ctrl/Cmd-click toggles individual selections and Shift-click
