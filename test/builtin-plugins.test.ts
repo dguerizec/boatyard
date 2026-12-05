@@ -1167,104 +1167,106 @@ test("TwiCC resources render overview and project session details", () => {
 });
 
 test("TwiCC resource upgrade confirms, rechecks idle sessions, and restarts", async () => {
-  const { context, registry } = loadRendererPluginContext();
-  registry.applyEnabledState({});
-  const provider = registry.getService("boatyard.twicc.systemResources");
-  const details = createTestResourceElement();
-  const invocations: string[] = [];
-  const readiness = [
-    { blockingCount: 0, processCount: 2, ready: true },
-    { blockingCount: 0, processCount: 2, ready: true }
-  ];
+  for (const confirmed of [false, true]) {
+    const { context, registry } = loadRendererPluginContext();
+    registry.applyEnabledState({});
+    const provider = registry.getService("boatyard.twicc.systemResources");
+    const details = createTestResourceElement();
+    const invocations: string[] = [];
+    const readiness = [
+      { blockingCount: 0, processCount: 2, ready: true },
+      { blockingCount: 0, processCount: 2, ready: true }
+    ];
 
-  context.window.boatyard.invokePlugin = async (pluginId, actionName) => {
-    assert.equal(pluginId, "boatyard.twicc");
-    invocations.push(actionName);
-    if (actionName === "serviceRestartReadiness") {
-      return readiness.shift() || { blockingCount: 0, processCount: 2, ready: true };
-    }
-    return { ok: true };
-  };
-  type FakeDialogElement = {
-    append(...children: FakeDialogElement[]): void;
-    addEventListener(type: string, listener: (event: { preventDefault(): void }) => void): void;
-    className: string;
-    close(value?: string): void;
-    focus(): void;
-    remove(): void;
-    returnValue: string;
-    setAttribute(name: string, value: string): void;
-    showModal(): void;
-    textContent: string;
-    type: string;
-  };
-  function createFakeDialogElement(): FakeDialogElement {
-    const listeners = new Map<string, Array<(event: { preventDefault(): void }) => void>>();
-    return {
-      append() {},
-      addEventListener(type, listener) {
-        const entries = listeners.get(type) || [];
-        entries.push(listener);
-        listeners.set(type, entries);
-      },
-      className: "",
-      close(value = "") {
-        this.returnValue = value;
-        for (const listener of listeners.get("close") || []) {
-          listener({ preventDefault() {} });
-        }
-      },
-      focus() {},
-      remove() {},
-      returnValue: "",
-      setAttribute() {},
-      showModal() {},
-      textContent: "",
-      type: ""
+    context.window.boatyard.invokePlugin = async (pluginId, actionName) => {
+      assert.equal(pluginId, "boatyard.twicc");
+      invocations.push(actionName);
+      if (actionName === "serviceRestartReadiness") {
+        return readiness.shift() || { blockingCount: 0, processCount: 2, ready: true };
+      }
+      return { ok: true };
     };
-  }
-  context.document.createElement = (() => createFakeDialogElement()) as unknown as BuiltinRendererContext["document"]["createElement"];
-  context.window.BoatyardOverlayDialog = {
-    async show(dialog: FakeDialogElement) {
-      queueMicrotask(() => dialog.close("restart"));
-      return true;
+    type FakeDialogElement = {
+      append(...children: FakeDialogElement[]): void;
+      addEventListener(type: string, listener: (event: { preventDefault(): void }) => void): void;
+      className: string;
+      close(value?: string): void;
+      focus(): void;
+      remove(): void;
+      returnValue: string;
+      setAttribute(name: string, value: string): void;
+      showModal(): void;
+      textContent: string;
+      type: string;
+    };
+    function createFakeDialogElement(): FakeDialogElement {
+      const listeners = new Map<string, Array<(event: { preventDefault(): void }) => void>>();
+      return {
+        append() {},
+        addEventListener(type, listener) {
+          const entries = listeners.get(type) || [];
+          entries.push(listener);
+          listeners.set(type, entries);
+        },
+        className: "",
+        close(value = "") {
+          this.returnValue = value;
+          for (const listener of listeners.get("close") || []) {
+            listener({ preventDefault() {} });
+          }
+        },
+        focus() {},
+        remove() {},
+        returnValue: "",
+        setAttribute() {},
+        showModal() {},
+        textContent: "",
+        type: ""
+      };
     }
-  };
+    context.document.createElement = (() => createFakeDialogElement()) as unknown as BuiltinRendererContext["document"]["createElement"];
+    context.window.BoatyardOverlayDialog = {
+      async show(dialog: FakeDialogElement) {
+        queueMicrotask(() => dialog.close(confirmed ? "restart" : "cancel"));
+        return true;
+      }
+    };
 
-  provider.renderDetails(details, {
-    data: {
-      available: true,
-      backend: { processCount: 1, pssBytes: 100, rssBytes: 120 },
-      processCount: 1,
-      projects: [],
-      pssBytes: 100,
-      rssBytes: 120,
-      serviceControlAvailable: true,
-      sessionCount: 0
+    provider.renderDetails(details, {
+      data: {
+        available: true,
+        backend: { processCount: 1, pssBytes: 100, rssBytes: 120 },
+        processCount: 1,
+        projects: [],
+        pssBytes: 100,
+        rssBytes: 120,
+        serviceControlAvailable: true,
+        sessionCount: 0
+      }
+    }, createTestResourceUi());
+
+    const nodes = (function flatten(element: TestResourceElement): TestResourceElement[] {
+      return [element, ...element.children.flatMap(flatten)];
+    })(details);
+    const upgradeButton = nodes.find((element) => element.textContent === "Upgrade");
+    const status = nodes.find((element) => element.className === "twicc-resource-service-status");
+    if (!upgradeButton || !status) {
+      throw new Error("TwiCC service controls were not rendered.");
     }
-  }, createTestResourceUi());
+    upgradeButton.click();
 
-  const nodes = (function flatten(element: TestResourceElement): TestResourceElement[] {
-    return [element, ...element.children.flatMap(flatten)];
-  })(details);
-  const upgradeButton = nodes.find((element) => element.textContent === "Upgrade");
-  const status = nodes.find((element) => element.className === "twicc-resource-service-status");
-  if (!upgradeButton || !status) {
-    throw new Error("TwiCC service controls were not rendered.");
+    for (let attempt = 0; attempt < 20 && invocations.at(-1) !== "restartService"; attempt += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+
+    assert.deepEqual(invocations, confirmed ? [
+      "serviceRestartReadiness",
+      "serviceRestartReadiness",
+      "upgradeService",
+      "restartService"
+    ] : ["serviceRestartReadiness"]);
+    assert.equal(status.textContent, confirmed ? "Upgraded and restarted." : "Upgrade postponed.");
   }
-  upgradeButton.click();
-
-  for (let attempt = 0; attempt < 20 && invocations.at(-1) !== "restartService"; attempt += 1) {
-    await new Promise((resolve) => setImmediate(resolve));
-  }
-
-  assert.deepEqual(invocations, [
-    "upgradeService",
-    "serviceRestartReadiness",
-    "serviceRestartReadiness",
-    "restartService"
-  ]);
-  assert.equal(status.textContent, "Upgraded and restarted.");
 });
 
 test("Telegram plugin defaults project topic titles to the project slug", () => {

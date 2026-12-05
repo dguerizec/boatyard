@@ -4335,12 +4335,12 @@
         }
         updateTwiccServiceWorkflow(
           "waiting",
-          `Upgrade complete. Waiting for ${readiness.blockingCount} ${readiness.blockingCount === 1 ? "session" : "sessions"} still running or waiting for input…`
+          `Waiting to upgrade: ${readiness.blockingCount} ${readiness.blockingCount === 1 ? "session" : "sessions"} still running or waiting for input…`
         );
       } catch (error) {
         updateTwiccServiceWorkflow(
           "waiting",
-          `Upgrade complete. Could not check TwiCC sessions (${getErrorMessage(error)}). Retrying…`
+          `Could not check TwiCC sessions before upgrading (${getErrorMessage(error)}). Retrying…`
         );
       }
       await waitForTwiccServicePoll();
@@ -4356,14 +4356,14 @@
       const header = document.createElement("header");
       header.className = "plugin-settings-dialog-header";
       const title = document.createElement("h3");
-      title.textContent = "Restart TwiCC?";
+      title.textContent = "Upgrade and restart TwiCC?";
       header.append(title);
       const confirmation = document.createElement("div");
       confirmation.className = "twicc-service-restart-confirmation";
       const copy = document.createElement("p");
       copy.textContent = processCount
-        ? `The upgrade is installed and all ${processCount} TwiCC ${processCount === 1 ? "session is" : "sessions are"} idle. Restart the service now to activate it?`
-        : "The upgrade is installed and no TwiCC session is running. Restart the service now to activate it?";
+        ? `All ${processCount} TwiCC ${processCount === 1 ? "session is" : "sessions are"} idle. Install the upgrade and restart the service now?`
+        : "No TwiCC session is running. Install the upgrade and restart the service now?";
       confirmation.append(copy);
       const actions = document.createElement("div");
       actions.className = "form-actions";
@@ -4374,7 +4374,7 @@
       const submitButton = document.createElement("button");
       submitButton.className = "primary-button";
       submitButton.type = "submit";
-      submitButton.textContent = "Restart";
+      submitButton.textContent = "Upgrade and restart";
       actions.append(cancelButton, submitButton);
       form.append(header, confirmation, actions);
       dialog.append(form);
@@ -4422,16 +4422,13 @@
   async function runTwiccServiceUpgradeWorkflow(): Promise<void> {
     let upgraded = false;
     try {
-      updateTwiccServiceWorkflow("upgrading", "Upgrading TwiCC in the background…");
-      await invokeTwiccServiceAction("upgradeService");
-      upgraded = true;
-
+      updateTwiccServiceWorkflow("waiting", "Checking TwiCC sessions before upgrading…");
       while (true) {
         const readiness = await waitForTwiccServiceRestartReadiness();
-        updateTwiccServiceWorkflow("confirming", "Upgrade complete. Waiting for restart confirmation…");
+        updateTwiccServiceWorkflow("confirming", "Waiting for upgrade and restart confirmation…");
         const confirmed = await confirmTwiccServiceRestart(readiness.processCount);
         if (!confirmed) {
-          updateTwiccServiceWorkflow("cancelled", "Upgrade complete. Restart postponed.");
+          updateTwiccServiceWorkflow("cancelled", "Upgrade postponed.");
           return;
         }
 
@@ -4445,6 +4442,11 @@
           continue;
         }
 
+        // Keep the installed code intact until all checks and confirmation are done.
+        // Replacing a running Python installation can break both the CLI and RPC.
+        updateTwiccServiceWorkflow("upgrading", "Upgrading TwiCC…");
+        await invokeTwiccServiceAction("upgradeService");
+        upgraded = true;
         updateTwiccServiceWorkflow("restarting", "Restarting TwiCC…");
         await invokeTwiccServiceAction("restartService");
         updateTwiccServiceWorkflow("success", "Upgraded and restarted.");

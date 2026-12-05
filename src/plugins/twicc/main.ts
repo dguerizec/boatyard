@@ -85,9 +85,10 @@ async function upgradeTwiccService(execFileAsync: ExecFileAsync) {
 }
 
 async function getTwiccServiceRestartReadiness(
-  execFileAsync: ExecFileAsync
+  execFileAsync: ExecFileAsync,
+  globalConfig: Record<string, unknown> = {}
 ): Promise<TwiccServiceRestartReadiness> {
-  const processes: TwiccServiceProcess[] = await loadTwiccProcesses({ execFileAsync });
+  const processes: TwiccServiceProcess[] = await loadTwiccProcesses({ execFileAsync, globalConfig });
 
   const states = processes.reduce<Record<string, number>>((counts, process) => {
     const state = String(process?.state || "unknown").trim() || "unknown";
@@ -166,7 +167,7 @@ function activate(ctx: TwiccPluginContext) {
     () => upgradeTwiccService(ctx.execFileAsync)
   ));
   ctx.actions.handle("serviceRestartReadiness", () => (
-    getTwiccServiceRestartReadiness(ctx.execFileAsync)
+    getTwiccServiceRestartReadiness(ctx.execFileAsync, getOptions().globalConfig)
   ));
 
   ctx.actions.handle<SourcePathPayload & GlobalConfigPayload>("createProject", async ({ name, sourcePath, globalConfig, trust, propagateTrust, allowCliFallback } = {}) => {
