@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). As a small deviation, each release opens with a one-line **Summary** recapping its highlights, and some entries include illustrative screenshots in nested sub-lists.
 
+## [0.22.1] - 2026-12-05
+
+### Summary
+
+- **v0.22.1: Safer TwiCC updates** — TwiCC updates now wait until sessions are idle and you confirm the restart before installing.
+
+### Fixed
+
+- **TwiCC update timing** — Postponing an update leaves the current installation intact, and confirmed updates restart immediately after installation to avoid errors in the running backend.
+
 ## [0.22.0] - 2026-11-28
 
 ### Summary

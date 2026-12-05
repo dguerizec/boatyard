@@ -1,6 +1,17 @@
 {
-  "generatedForVersion": "0.22.0",
+  "generatedForVersion": "0.22.1",
   "releases": [
+    {
+      "version": "0.22.1",
+      "date": "2026-12-05",
+      "features": [
+        {
+          "category": "Fixed",
+          "title": "TwiCC update timing",
+          "body": "Postponing an update leaves the current installation intact, and confirmed updates restart immediately after installation to avoid errors in the running backend."
+        }
+      ]
+    },
     {
       "version": "0.22.0",
       "date": "2026-11-28",
